@@ -231,12 +231,19 @@ button {
 }
 
 #mensagem-vazia[hidden],
-#mensagem-feedback:empty {
+#mensagem-feedback:empty,
+#erro-editar:empty {
   display: none;
 }
 
 #mensagem-feedback {
   color: #226a3d;
+  font-size: 14px;
+}
+
+#mensagem-feedback.erro,
+#erro-editar {
+  color: #b3261e;
   font-size: 14px;
 }
 
