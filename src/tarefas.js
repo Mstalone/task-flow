@@ -6,6 +6,15 @@ const ESTADOS = ["pendente", "em_progresso", "concluida"];
 const TAMANHO_MAXIMO_TITULO = 120;
 const FORMATO_PRAZO = /^\d{4}-\d{2}-\d{2}$/;
 
+// Erro lançado quando os dados da tarefa não cumprem as regras.
+// Permite à API responder 400 (pedido inválido) em vez de 500 (erro interno).
+class ErroValidacao extends Error {
+  constructor(mensagem) {
+    super(mensagem);
+    this.name = "ErroValidacao";
+  }
+}
+
 function prazoValido(prazo) {
   if (!FORMATO_PRAZO.test(prazo)) {
     return false;
@@ -21,35 +30,35 @@ function prazoValido(prazo) {
 }
 
 // Valida e normaliza os dados de uma tarefa.
-// Devolve um objeto limpo ou lança um Error com a mensagem do problema.
+// Devolve um objeto limpo ou lança um ErroValidacao com a mensagem do problema.
 function validarTarefa(dados) {
   if (dados === null || typeof dados !== "object" || Array.isArray(dados)) {
-    throw new Error("Os dados da tarefa são inválidos.");
+    throw new ErroValidacao("Os dados da tarefa são inválidos.");
   }
 
   const { titulo, prioridade = "media", prazo = "", estado = "pendente" } =
     dados;
 
   if (typeof titulo !== "string" || titulo.trim() === "") {
-    throw new Error("O título da tarefa é obrigatório.");
+    throw new ErroValidacao("O título da tarefa é obrigatório.");
   }
 
   if (titulo.trim().length > TAMANHO_MAXIMO_TITULO) {
-    throw new Error(
+    throw new ErroValidacao(
       `O título não pode ter mais de ${TAMANHO_MAXIMO_TITULO} caracteres.`
     );
   }
 
   if (!PRIORIDADES.includes(prioridade)) {
-    throw new Error("A prioridade é inválida.");
+    throw new ErroValidacao("A prioridade é inválida.");
   }
 
   if (!ESTADOS.includes(estado)) {
-    throw new Error("O estado é inválido.");
+    throw new ErroValidacao("O estado é inválido.");
   }
 
   if (typeof prazo !== "string" || (prazo !== "" && !prazoValido(prazo))) {
-    throw new Error("O prazo é inválido. Usa o formato AAAA-MM-DD.");
+    throw new ErroValidacao("O prazo é inválido. Usa o formato AAAA-MM-DD.");
   }
 
   return { titulo: titulo.trim(), prioridade, prazo, estado };
@@ -64,6 +73,7 @@ function criarTarefa(titulo, opcoes = {}) {
 module.exports = {
   criarTarefa,
   validarTarefa,
+  ErroValidacao,
   PRIORIDADES,
   ESTADOS,
   TAMANHO_MAXIMO_TITULO
