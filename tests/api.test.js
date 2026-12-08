@@ -301,3 +301,15 @@ test("A query string não interfere com as rotas", async t => {
   assert.equal((await fetch(`${app.base}/?versao=2`)).status, 200);
   assert.equal((await fetch(`${app.base}/api/tarefas?x=1`)).status, 200);
 });
+
+test("Os ficheiros JavaScript da interface são servidos", async t => {
+  const app = await iniciarServidor();
+  t.after(() => app.fechar());
+
+  for (const ficheiro of ["/script.js", "/ordenacao.js"]) {
+    const resposta = await fetch(`${app.base}${ficheiro}`);
+
+    assert.equal(resposta.status, 200, ficheiro);
+    assert.match(resposta.headers.get("content-type"), /text\/javascript/);
+  }
+});

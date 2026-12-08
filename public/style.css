@@ -137,7 +137,7 @@ button {
 
 .filtros {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: 1.6fr 1fr 1fr 1.3fr;
   gap: 12px;
   margin-bottom: 18px;
 }
@@ -154,9 +154,27 @@ button {
   align-items: center;
   gap: 12px;
   border: 1px solid #e5e9f2;
+  border-left: 5px solid #e5e9f2;
   border-radius: 12px;
   padding: 15px;
   margin-bottom: 12px;
+}
+
+/* Barra à esquerda com a cor da prioridade */
+.tarefa.borda-alta {
+  border-left-color: #d9473d;
+}
+
+.tarefa.borda-media {
+  border-left-color: #e8a317;
+}
+
+.tarefa.borda-baixa {
+  border-left-color: #3fa768;
+}
+
+.tarefa.concluida {
+  border-left-color: #cfd5e3;
 }
 
 .tarefa-info {
@@ -208,6 +226,17 @@ button {
 }
 
 .prazo-atrasado {
+  color: #b52d22;
+  font-weight: bold;
+}
+
+.prazo-hoje {
+  color: #8a5800;
+  font-weight: bold;
+}
+
+.resumo-atrasadas.tem-atrasadas,
+.resumo-atrasadas.tem-atrasadas strong {
   color: #b52d22;
   font-weight: bold;
 }
@@ -288,7 +317,8 @@ dialog::backdrop {
     grid-template-columns: 1fr 1fr;
   }
 
-  .campo-pesquisa {
+  .campo-pesquisa,
+  .filtros .campo:last-child {
     grid-column: 1 / -1;
   }
 }
@@ -308,7 +338,8 @@ dialog::backdrop {
   }
 
   .campo-titulo,
-  .campo-pesquisa {
+  .campo-pesquisa,
+  .filtros .campo:last-child {
     grid-column: auto;
   }
 

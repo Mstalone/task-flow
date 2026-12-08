@@ -4,6 +4,9 @@ const URL_API = "/api/tarefas";
 // Chave onde as versões anteriores da aplicação guardavam as tarefas
 const CHAVE_ANTIGA = "taskflow_tarefas";
 
+// Chave onde se lembra o critério de ordenação escolhido neste navegador
+const CHAVE_ORDEM = "taskflow_ordenar";
+
 const formulario = document.getElementById("form-tarefa");
 const campoTitulo = document.getElementById("titulo-tarefa");
 const campoPrioridade = document.getElementById("prioridade-tarefa");
@@ -18,10 +21,12 @@ const total = document.getElementById("total");
 const pendentes = document.getElementById("pendentes");
 const emProgresso = document.getElementById("em-progresso");
 const concluidas = document.getElementById("concluidas");
+const atrasadas = document.getElementById("atrasadas");
 
 const pesquisa = document.getElementById("pesquisa-tarefas");
 const filtroEstado = document.getElementById("filtro-estado");
 const filtroPrioridade = document.getElementById("filtro-prioridade");
+const ordenar = document.getElementById("ordenar-tarefas");
 
 const dialogoEditar = document.getElementById("dialogo-editar");
 const formEditar = document.getElementById("form-editar");
@@ -240,20 +245,25 @@ function formatarPrazo(prazo) {
   return `${dia}/${mes}/${ano}`;
 }
 
-// Verificar se uma tarefa está atrasada
-function prazoAtrasado(tarefa) {
-  if (!tarefa.prazo || tarefa.estado === "concluida") {
-    return false;
+// Recuperar o critério de ordenação que o utilizador escolheu da última vez
+function recuperarOrdem() {
+  try {
+    const guardada = localStorage.getItem(CHAVE_ORDEM);
+
+    if (Ordenacao.CRITERIOS.includes(guardada)) {
+      ordenar.value = guardada;
+    }
+  } catch (erro) {
+    // Sem acesso ao localStorage: fica a ordem por omissão
   }
+}
 
-  const hoje = new Date();
-
-  const dataLocal =
-    `${hoje.getFullYear()}-` +
-    `${String(hoje.getMonth() + 1).padStart(2, "0")}-` +
-    `${String(hoje.getDate()).padStart(2, "0")}`;
-
-  return tarefa.prazo < dataLocal;
+function guardarOrdem() {
+  try {
+    localStorage.setItem(CHAVE_ORDEM, ordenar.value);
+  } catch (erro) {
+    // Não é grave: só deixa de se lembrar a escolha
+  }
 }
 
 // Atualizar tarefas, filtros e contadores
@@ -274,11 +284,22 @@ function atualizarInterface() {
     t => t.estado === "concluida"
   ).length;
 
+  const hoje = new Date();
+  const numeroAtrasadas = tarefas.filter(
+    t => Ordenacao.estaAtrasada(t, hoje)
+  ).length;
+
+  atrasadas.textContent = numeroAtrasadas;
+  atrasadas.parentElement.classList.toggle(
+    "tem-atrasadas",
+    numeroAtrasadas > 0
+  );
+
   const termo = pesquisa.value
     .trim()
     .toLocaleLowerCase("pt-PT");
 
-  const visiveis = tarefas.filter(t =>
+  const filtradas = tarefas.filter(t =>
     t.titulo.toLocaleLowerCase("pt-PT").includes(termo) &&
     (
       filtroEstado.value === "todos" ||
@@ -290,9 +311,11 @@ function atualizarInterface() {
     )
   );
 
+  const visiveis = Ordenacao.ordenarTarefas(filtradas, ordenar.value);
+
   visiveis.forEach(tarefa => {
     const item = document.createElement("li");
-    item.className = "tarefa";
+    item.className = `tarefa borda-${tarefa.prioridade}`;
 
     if (tarefa.estado === "concluida") {
       item.classList.add("concluida");
@@ -318,9 +341,17 @@ function atualizarInterface() {
     prazo.textContent =
       `Prazo: ${formatarPrazo(tarefa.prazo)}`;
 
-    if (prazoAtrasado(tarefa)) {
+    // Texto relativo ("hoje", "em 3 dias", "atrasado há 2 dias")
+    const relativo = Ordenacao.descreverPrazoRelativo(tarefa, hoje);
+
+    if (relativo) {
+      prazo.textContent += ` · ${relativo}`;
+    }
+
+    if (Ordenacao.estaAtrasada(tarefa, hoje)) {
       prazo.className = "prazo-atrasado";
-      prazo.textContent += " (atrasado)";
+    } else if (relativo === "hoje") {
+      prazo.className = "prazo-hoje";
     }
 
     meta.append(prioridade, prazo);
@@ -519,18 +550,22 @@ dialogoEditar.addEventListener("close", () => {
 });
 
 // Atualizar a lista quando os filtros mudam
-[pesquisa, filtroEstado, filtroPrioridade].forEach(campo => {
+[pesquisa, filtroEstado, filtroPrioridade, ordenar].forEach(campo => {
   campo.addEventListener(
     campo === pesquisa ? "input" : "change",
     atualizarInterface
   );
 });
 
+// Lembrar a ordenação escolhida
+ordenar.addEventListener("change", guardarOrdem);
+
 // ---------------------------------------------------------------------------
 // Arranque
 // ---------------------------------------------------------------------------
 
 async function iniciar() {
+  recuperarOrdem();
   atualizarInterface();
 
   await migrarTarefasAntigas();

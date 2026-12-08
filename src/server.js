@@ -24,6 +24,10 @@ const arquivosPermitidos = {
   "/script.js": {
     arquivo: "script.js",
     tipo: "text/javascript; charset=utf-8"
+  },
+  "/ordenacao.js": {
+    arquivo: "ordenacao.js",
+    tipo: "text/javascript; charset=utf-8"
   }
 };
 

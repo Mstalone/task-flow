@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TaskFlow — Gestor de Tarefas</title>
   <link rel="stylesheet" href="style.css">
+  <script src="ordenacao.js" defer></script>
   <script src="script.js" defer></script>
 </head>
 <body>
@@ -49,6 +50,7 @@
         <span>Pendentes: <strong id="pendentes">0</strong></span>
         <span>Em progresso: <strong id="em-progresso">0</strong></span>
         <span>Concluídas: <strong id="concluidas">0</strong></span>
+        <span class="resumo-atrasadas">Atrasadas: <strong id="atrasadas">0</strong></span>
       </div>
 
       <div class="filtros">
@@ -75,6 +77,16 @@
             <option value="alta">Alta</option>
             <option value="media">Média</option>
             <option value="baixa">Baixa</option>
+          </select>
+        </div>
+
+        <div class="campo">
+          <label for="ordenar-tarefas">Ordenar por</label>
+          <select id="ordenar-tarefas">
+            <option value="criacao">Ordem de criação</option>
+            <option value="prazo">Prazo (mais próximo)</option>
+            <option value="prioridade">Prioridade (alta primeiro)</option>
+            <option value="estado">Estado</option>
           </select>
         </div>
       </div>
