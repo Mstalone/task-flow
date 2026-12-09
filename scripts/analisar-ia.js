@@ -1,102 +1,104 @@
+// Análise de código com IA (Ollama) e verificação de reprodutibilidade (P2).
+//
+// Lê a configuração versionada em config/ia/config.json, analisa os ficheiros
+// indicados várias vezes e compara os resultados. Guarda um relatório em
+// resultados/ia/ (o workflow envia-o como artefacto) e escreve um resumo na
+// execução do GitHub Actions.
+//
+// Código de saída: 1 se o Ollama falhar (erro HTTP, resposta vazia, etc.).
+// Uma análise instável não falha o pipeline, mas gera um aviso.
 
 const fs = require("node:fs/promises");
 const path = require("node:path");
 
-// Caminhos dos ficheiros
-const ficheiroCodigo = path.join(__dirname, "..", "src", "tarefas.js");
-const ficheiroConfig = path.join(__dirname, "..", "config", "ia", "config.json");
+const {
+  URL_OLLAMA_POR_OMISSAO,
+  executarReprodutibilidade,
+  resumoMarkdown
+} = require("./ia");
 
-// Endereço do Ollama
-const urlOllama = "http://127.0.0.1:11434/api/generate";
+const raiz = path.join(__dirname, "..");
+const ficheiroConfig = path.join(raiz, "config", "ia", "config.json");
 
-async function analisarCodigo() {
-  try {
-    // Ler as configurações da IA
-    const config = JSON.parse(
-      await fs.readFile(ficheiroConfig, "utf8")
+async function main() {
+  const config = JSON.parse(await fs.readFile(ficheiroConfig, "utf8"));
+  const urlBase = process.env.OLLAMA_URL || URL_OLLAMA_POR_OMISSAO;
+
+  const ficheiros = [];
+
+  for (const nome of config.reprodutibilidade.ficheiros) {
+    ficheiros.push({
+      nome,
+      codigo: await fs.readFile(path.join(raiz, nome), "utf8")
+    });
+  }
+
+  const relatorio = await executarReprodutibilidade({
+    urlBase,
+    config,
+    ficheiros
+  });
+
+  // Mostrar as análises no registo da execução
+  console.log("\n=== ANÁLISE DE CÓDIGO COM IA ===");
+
+  for (const f of relatorio.ficheiros) {
+    console.log(`\n--- ${f.ficheiro} (execução 1 de ${f.execucoes.length}) ---\n`);
+    console.log(f.execucoes[0].resposta);
+  }
+
+  // Mostrar as configurações utilizadas
+  console.log("\n=== CONFIGURAÇÃO P2 ===");
+  console.log("Ferramenta:", relatorio.ferramenta);
+  console.log("Modelo:", relatorio.modelo);
+  console.log("Digest do modelo:", relatorio.digest_do_modelo || "não disponível");
+  console.log("Versão da configuração:", relatorio.versao_configuracao);
+  console.log("Parâmetros:", JSON.stringify(relatorio.parametros));
+
+  console.log("\n=== REPRODUTIBILIDADE ===");
+
+  for (const f of relatorio.ficheiros) {
+    console.log(
+      `${f.ficheiro}: ${f.identicas ? "respostas idênticas" : "respostas diferentes"}, ` +
+      `semelhança mínima ${f.similaridade_minima} -> ${f.estavel ? "estável" : "INSTÁVEL"}`
+    );
+  }
+
+  // Guardar o relatório
+  if (config.reprodutibilidade.guardar_resultados) {
+    const pasta = path.join(raiz, "resultados", "ia");
+
+    await fs.mkdir(pasta, { recursive: true });
+
+    const nome = `reprodutibilidade-${Date.now()}.json`;
+
+    await fs.writeFile(
+      path.join(pasta, nome),
+      JSON.stringify(relatorio, null, 2),
+      "utf8"
     );
 
-    // Ler o código que vai ser analisado
-    const codigo = await fs.readFile(ficheiroCodigo, "utf8");
+    console.log("\nRelatório guardado em:", path.join("resultados", "ia", nome));
+  }
 
-    // Criar as instruções para a análise
-    const prompt = `Analisa o seguinte código JavaScript.
-Identifica no máximo ${config.parametros.limite_alertas} problemas.
-Não repitas recomendações.
-Responde de forma breve.
+  // Resumo visível na página da execução do GitHub Actions
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    await fs.appendFile(
+      process.env.GITHUB_STEP_SUMMARY,
+      resumoMarkdown(relatorio),
+      "utf8"
+    );
+  }
 
-${codigo}`;
-
-    // Enviar o código para o Ollama
-    const resposta = await fetch(urlOllama, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        model: config.modelo,
-        prompt: prompt,
-        stream: false,
-        options: {
-          temperature: config.parametros.temperatura,
-          num_predict: config.parametros.num_predict,
-          repeat_penalty: config.parametros.repeat_penalty
-        }
-      })
-    });
-
-    if (!resposta.ok) {
-      throw new Error(`Erro HTTP: ${resposta.status}`);
-    }
-
-    // Obter o resultado da análise
-    const resultado = await resposta.json();
-
-    console.log("\n=== ANÁLISE DE CÓDIGO COM IA ===\n");
-    console.log(resultado.response);
-
-    // Mostrar as configurações utilizadas
-    console.log("\n=== CONFIGURAÇÃO P2 ===");
-    console.log("Ferramenta:", config.ferramenta);
-    console.log("Modelo:", resultado.model);
-    console.log("Versão da configuração:", config.versao_configuracao);
-
-    // Guardar o resultado num ficheiro JSON
-    if (config.reprodutibilidade.guardar_resultados) {
-      const pastaResultados = path.join(
-        __dirname, "..", "resultados", "ia"
-      );
-
-      await fs.mkdir(pastaResultados, { recursive: true });
-
-      const registo = {
-        data: new Date().toISOString(),
-        ficheiro_analisado: "src/tarefas.js",
-        versao_configuracao: config.versao_configuracao,
-        modelo: resultado.model,
-        parametros: config.parametros,
-        prompt: prompt,
-        analise: resultado.response
-      };
-
-      const nomeFicheiro = `analise-${Date.now()}.json`;
-
-      await fs.writeFile(
-        path.join(pastaResultados, nomeFicheiro),
-        JSON.stringify(registo, null, 2),
-        "utf8"
-      );
-
-      console.log(
-        "Resultado guardado em:",
-        path.join("resultados", "ia", nomeFicheiro)
-      );
-    }
-
-  } catch (erro) {
-    console.error("Erro na análise com IA:", erro);
-    process.exitCode = 1;
+  if (!relatorio.estavel) {
+    console.log(
+      "::warning::A análise com IA não foi estável entre execuções com a mesma " +
+      "configuração. Ver o relatório de reprodutibilidade."
+    );
   }
 }
 
-analisarCodigo();
+main().catch(erro => {
+  console.error("Erro na análise com IA:", erro);
+  process.exitCode = 1;
+});

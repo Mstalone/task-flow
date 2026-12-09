@@ -1,17 +1,24 @@
-
 {
-  "versao_configuracao": "1.0.0",
+  "versao_configuracao": "1.1.0",
   "ferramenta": "Ollama",
   "modelo": "qwen2.5-coder:1.5b",
   "objetivo": "Apoiar a revisao de codigo e a analise de testes",
   "parametros": {
     "temperatura": 0,
+    "seed": 42,
+    "num_ctx": 4096,
     "num_predict": 200,
     "repeat_penalty": 1.2,
     "limite_alertas": 5
   },
   "reprodutibilidade": {
     "registar_versao": true,
-    "guardar_resultados": true
+    "guardar_resultados": true,
+    "execucoes": 2,
+    "limiar_similaridade": 0.9,
+    "ficheiros": [
+      "src/tarefas.js",
+      "src/repositorio.js"
+    ]
   }
 }

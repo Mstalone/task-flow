@@ -39,3 +39,12 @@ jobs:
 
       - name: Executar analise com IA
         run: node scripts/analisar-ia.js
+
+      # Guardar o relatorio de reprodutibilidade (P2) como evidencia
+      - name: Guardar relatorio da IA
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-ia-reprodutibilidade
+          path: resultados/ia/
+          if-no-files-found: warn
